@@ -121,6 +121,8 @@ JNIEXPORT void JNICALL Java_ch_plum_acrecomp_MainActivity_nativeStart(JNIEnv *en
         if (cf) {
             fprintf(cf, "d3d9.samplerAnisotropy = 16\n");
             fprintf(cf, "d3d9.maxAvailableMemory = %d\n", g_dxvk_vram_mb);
+            fprintf(cf, "d3d9.floatEmulation = Strict\n");
+            fprintf(cf, "d3d9.strictPow = True\n");
             if (g_ram_mb > 0 && g_ram_mb <= 6656) {
                 fprintf(cf, "d3d9.evictManagedOnUnlock = True\n");
                 fprintf(cf, "dxvk.numCompilerThreads = 2\n");
