@@ -36,23 +36,69 @@ final class TextSink extends View {
     @Override public boolean onCheckIsTextEditor() { return true; }
 
     @Override public InputConnection onCreateInputConnection(EditorInfo out) {
-        out.inputType = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
+        out.inputType = InputType.TYPE_CLASS_TEXT
+                | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+                | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
         out.imeOptions = EditorInfo.IME_ACTION_DONE | EditorInfo.IME_FLAG_NO_EXTRACT_UI | EditorInfo.IME_FLAG_NO_FULLSCREEN;
         return new BaseInputConnection(this, false) {
+            private String composing = "";
+
+            private void replaceComposing(CharSequence text) {
+                StringBuilder sb = new StringBuilder();
+                if (text != null) {
+                    for (int i = 0; i < text.length(); i++) {
+                        char ch = text.charAt(i);
+                        if (isTypable(ch)) sb.append(ch);
+                    }
+                }
+                String next = sb.toString();
+                int p = 0;
+                int lim = Math.min(composing.length(), next.length());
+                while (p < lim && composing.charAt(p) == next.charAt(p)) p++;
+                for (int i = p; i < composing.length(); i++) tap(0x08);
+                for (int i = p; i < next.length(); i++) type(next.charAt(i));
+                composing = next;
+            }
+
+            @Override public boolean setComposingText(CharSequence text, int pos) {
+                replaceComposing(text);
+                return true;
+            }
+            @Override public boolean finishComposingText() {
+                composing = "";
+                return true;
+            }
             @Override public boolean commitText(CharSequence text, int pos) {
-                for (int i = 0; i < text.length(); i++) type(text.charAt(i));
+                replaceComposing(text);
+                composing = "";
                 return true;
             }
             @Override public boolean deleteSurroundingText(int before, int after) {
-                for (int i = 0; i < Math.max(1, before); i++) tap(0x08);
+                int n = Math.max(1, before);
+                if (!composing.isEmpty()) {
+                    int drop = Math.min(n, composing.length());
+                    composing = composing.substring(0, composing.length() - drop);
+                }
+                for (int i = 0; i < n; i++) tap(0x08);
                 return true;
             }
-            @Override public boolean performEditorAction(int action) { tap(0x0D); return true; }
+            @Override public boolean performEditorAction(int action) {
+                composing = "";
+                tap(0x0D);
+                return true;
+            }
             @Override public boolean sendKeyEvent(KeyEvent e) {
                 if (e.getAction() != KeyEvent.ACTION_DOWN) return true;
-                if (e.getKeyCode() == KeyEvent.KEYCODE_DEL) tap(0x08);
-                else if (e.getKeyCode() == KeyEvent.KEYCODE_ENTER) tap(0x0D);
-                else if (e.getUnicodeChar() != 0) type((char) e.getUnicodeChar());
+                if (e.getKeyCode() == KeyEvent.KEYCODE_DEL) {
+                    if (!composing.isEmpty()) composing = composing.substring(0, composing.length() - 1);
+                    tap(0x08);
+                } else if (e.getKeyCode() == KeyEvent.KEYCODE_ENTER) {
+                    composing = "";
+                    tap(0x0D);
+                } else if (e.getUnicodeChar() != 0) {
+                    composing = "";
+                    type((char) e.getUnicodeChar());
+                }
                 return true;
             }
         };
@@ -68,6 +114,11 @@ final class TextSink extends View {
         next = t + GAP_MS;
     }
     private void tap(int vk) { press(vk, false); }
+
+    private static boolean isTypable(char ch) {
+        return (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9')
+                || ch == ' ' || ch == '-' || ch == '_' || ch == '.';
+    }
 
     private void type(char ch) {
         int vk = 0; boolean shift = false;
@@ -85,7 +136,14 @@ final class TextSink extends View {
     void toggle() {
         InputMethodManager imm = (InputMethodManager) getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
         if (imm == null) return;
-        if (isFocused() && imm.isActive(this)) { imm.hideSoftInputFromWindow(getWindowToken(), 0); clearFocus(); }
-        else { requestFocus(); imm.showSoftInput(this, InputMethodManager.SHOW_FORCED); }
+        if (isFocused() && imm.isActive(this)) {
+            imm.hideSoftInputFromWindow(getWindowToken(), 0);
+            clearFocus();
+        } else {
+            requestFocus();
+            post(() -> {
+                if (isFocused()) imm.showSoftInput(this, InputMethodManager.SHOW_IMPLICIT);
+            });
+        }
     }
 }
