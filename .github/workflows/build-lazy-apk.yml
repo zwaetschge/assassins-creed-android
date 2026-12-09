@@ -7,9 +7,6 @@
 name: Build Lazy JIT APK (Clean-Room)
 
 on:
-  push:
-    tags:
-      - 'v*'
   workflow_dispatch:
     inputs:
       publish_release:
@@ -58,19 +55,16 @@ jobs:
           retention-days: 30
 
       - name: Publish Clean-Room Lazy JIT Release
-        if: startsWith(github.ref, 'refs/tags/v') || github.event.inputs.publish_release == 'true'
+        if: github.event.inputs.publish_release == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if [[ "${{ github.ref }}" == refs/tags/* ]]; then
-            TAG="${{ github.ref_name }}"
-          else
-            TAG="${{ github.event.inputs.release_tag || 'v0.5.0-lazy' }}"
-          fi
+          TAG="${{ github.event.inputs.release_tag || 'v0.5.0-lazy' }}"
           APK=$(ls out/AssassinsCreed-Android-*-lazy.apk | head -n 1)
           NOTES="Clean-room **Lazy JIT Edition** (~25 MB, zero copyrighted game files, no PC build required). Install on ARM64 Android, import your legally owned **GOG Assassin's Creed: Director's Cut 1.02** folder or ZIP in the launcher, and play — x86 code from \`AssassinsCreed_Dx9.exe\` and \`binkw32.dll\` compiles on-device via Cranelift ARM64 JIT into a persistent cache."
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$APK" out/SHA256SUMS.txt --clobber
+            echo "Release $TAG already exists — refusing to clobber canonically signed release APK with ephemeral CI key."
+            exit 0
           else
             gh release create "$TAG" "$APK" out/SHA256SUMS.txt \
               --title "Assassin's Creed Android — Lazy JIT ($TAG)" \
