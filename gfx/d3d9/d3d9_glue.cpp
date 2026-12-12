@@ -5,6 +5,7 @@
  * the stdcall frame from the guest stack and pops it after the bridge returns.
  */
 #include <cstdint>
+#include "scene_trace.h"
 #include <cstdio>
 #include <cstdarg>
 #include <cstring>
@@ -151,8 +152,27 @@ extern "C" void tm_wsi_pause(int paused, int wait_ms) {
 
 /* Diagnostic trace (AC_D3D_TRACE): 1 = log every distinct render state value, FOURCC format checks,
  * query types and render-target/depth resources once; 2 = also one line per frame with draws,
- * occlusion-query results, readbacks and the first texel of small locked surfaces. */
+ * occlusion-query results, readbacks and the first texel of small locked surfaces;
+ * 3 = aggregate scene submission counters per 30 presents, without resource data. */
 static int g_trace = -1;
+
+// Both bridge ABIs route all calls through call_bridge_slow when tracing.
+static void trace_scene(uint32_t kind, uint32_t method, const uint32_t* args, uint32_t hr, bool present) {
+    if (!present && (kind != 2 || (method != 34 && method != 35 && method != 37 &&
+        method != 39 && method != 43 && (method < 81 || method > 84) &&
+        method != 115 && method != 116))) return;
+    static std::mutex mu;
+    static SceneTrace s;
+    std::lock_guard<std::mutex> guard(mu);
+    if (!present) { s.record(method, args, hr); return; }
+    if (!s.present(hr)) return;
+    TM_INFO("D3DSCENE end=%u frames=%u empty=%u indexedFrames=%u largeFrames=%u draws=%u indexed=%u up=%u tiny=%u patches=%u prims=%llu max=%u rt0=%u depth=%u clears=%u fills=%u blits=%u failed=%u first=%u/%08X presentErrors=%u",
+            g_presents.load() + 1, s.frames, s.empty, s.indexedFrames, s.largeFrames,
+            s.draws, s.indexed, s.up, s.tiny, s.patches, (unsigned long long)s.primitives,
+            s.maxPrims, s.rt, s.depth, s.clears, s.fills, s.blits, s.failures,
+            s.firstMethod, s.firstError, s.presentErrors);
+    s = SceneTrace{};
+}
 static std::string fourcc(uint32_t f) {
     char b[16];
     if (f > 0xff) snprintf(b, sizeof b, "'%c%c%c%c'", f & 0xff, (f >> 8) & 0xff, (f >> 16) & 0xff, f >> 24);
@@ -198,7 +218,7 @@ static void trace_after(uint32_t kind, uint32_t method, const uint32_t* a, uint3
     }
 }
 static void trace_frame() {
-    if (g_trace < 2) return;
+    if (g_trace < 2 || g_trace == 3) return;
     TM_INFO("D3DFRAME %u draws %u clears %u occl ok %u (sum %u) wait %u rtdata %u stretch %u locks %u%s", g_presents.load(), g_ft.draws, g_ft.clears,
             g_ft.qok, g_ft.qsum, g_ft.qwait, g_ft.rtdata, g_ft.stretch, g_ft.locks, g_ft.lockinfo.c_str());
     g_ft = FrameTrace{};
@@ -253,7 +273,8 @@ static __attribute__((noinline, cold)) void call_bridge_slow(uint32_t kind, uint
     } catch (...) {
         tm_fatal("D3D9 %s method %u (this=%08X): unknown exception", kKindNames[kind], method, args[0]);
     }
-    if (g_trace > 0) trace_after(kind, method, args, result);
+    if (g_trace == 3) trace_scene(kind, method, args, result, present);
+    else if (g_trace > 0) trace_after(kind, method, args, result);
     if (g_dump == 2) dump_after(kind, method, args, result);
     g_eax = result;
     g_esp += 4u + 4u * count;

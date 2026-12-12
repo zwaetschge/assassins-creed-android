@@ -194,3 +194,22 @@ Host check with the prepared DXVK 1.9.2b Config parser and D3D9 default:
 v0.5.6 and v0.5.7 wrote Strict (Auto, disabled). True enables emulation.
 The v0.5.5 logs show a custom Turnip run at 2608×1200. The effect of
 this change on the POCO F8 Ultra Animus scene is unverified.
+
+## AC1 #12 — Present_Room diagnostic (unreleased)
+
+Odin 3, Adreno 830, system driver, internal code 24, fresh profile. The city
+reappeared after a grey interval without leaving the foreground. After
+DataPC_Present_Room.forge opened, nine display captures over 91 seconds were
+identical while the audio mix and ~30 displayed frames/s continued. Six buffer
+locks/frame do not establish how many draws reached D3D9. No cause confirmed.
+
+Local QA only. Use an isolated profile and the launcher intent extra
+`--es env AC_D3D_TRACE=3`. Compare D3DSCENE windows before and after the
+room file open in acrecomp.log. Each line aggregates 30 device or swapchain
+Presents. Check failed and presentErrors first. empty counts frames without
+successful draw or patch calls. indexedFrames counts frames with an accepted
+indexed call. largeFrames requires a single draw of at least 32 primitives.
+tiny counts draws of at most two primitives. rt0/depth count explicit target
+and non-null depth bindings. These are guest requests, not GPU pixel counts.
+If large draws disappear, inspect scene submission and visibility. If they
+persist, compare intermediate target contents with the final composite.
