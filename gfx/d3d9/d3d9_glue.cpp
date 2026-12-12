@@ -259,6 +259,7 @@ static void dump_after(uint32_t kind, uint32_t method, const uint32_t* a, uint32
     if ((kind == 6 || kind == 7) && method == 11 && result == 0) g_dump_locks[a[0]] = {rd32(a[3]), a[2] ? a[2] : 256};
 }
 
+void acPixelBefore(uint32_t, uint32_t, const uint32_t*, bool, unsigned);
 static __attribute__((noinline, cold)) void call_bridge_slow(uint32_t kind, uint32_t method) {
     const bool present = (kind == 2 && method == 17) || (kind == 13 && method == 3);
     if (g_trace < 0) { const char* e = getenv("AC_D3D_TRACE"); g_trace = e ? atoi(e) : 0; }
@@ -267,6 +268,7 @@ static __attribute__((noinline, cold)) void call_bridge_slow(uint32_t kind, uint
     if (g_dump == 2) dump_before(kind, method, args);
     uint32_t count = 0, result = 0;
     try {
+        if (g_trace == 3) acPixelBefore(kind, method, args, present, g_presents.load() + 1);
         result = dispatchGuestD3D9(kMethodBase + kind * 4096u + method * 16u, args, &count);
     } catch (const std::exception& e) {
         tm_fatal("D3D9 %s method %u (this=%08X, caller %08X): %s", kKindNames[kind], method, args[0], g_cur_func, e.what());

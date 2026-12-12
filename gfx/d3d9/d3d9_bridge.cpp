@@ -301,6 +301,7 @@ void noteVertexDeclaration(const D3DVERTEXELEMENT9* elements){
 // crash (null dereference, Mali reports); until a Reset succeeds the device reads as
 // lost and needing a reset, which the game handles as on Windows.
 bool deviceResetPending=false;
+#include "pixel_probe.inl"
 uint32_t dispatchGuestD3D9(uint32_t token,const uint32_t* args,uint32_t* argumentCount){
     uint32_t kind=(token-methodBase)>>12,method=((token-methodBase)&4095u)>>4;
     // Fast path for the hot IDirect3DDevice9 per-draw/state methods (95%+ of all calls).

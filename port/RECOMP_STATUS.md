@@ -213,3 +213,36 @@ tiny counts draws of at most two primitives. rt0/depth count explicit target
 and non-null depth bindings. These are guest requests, not GPU pixel counts.
 If large draws disappear, inspect scene submission and visibility. If they
 persist, compare intermediate target contents with the final composite.
+
+### AC1 #12 · opt-in pixel comparison (QA only)
+
+Code 25 on Odin 3 showed sustained indexed draws in both the visible city
+and grey Present_Room. The new probe has only been tested on the host.
+Run `sh tools/diag/test_pixel_probe.sh` in the host-dev image after building
+the lazy host. It uses Xvfb and DXVK with synthetic HDR and backbuffer clears.
+
+Use the separate test profile. Set the MainActivity env extra to
+`AC_D3D_TRACE=3;AC_PIXEL_TRIGGER=<absolute path to a fresh app-readable QA file>`.
+While playing, atomically replace the file with two decimal integers, e.g.
+`1 0` in the visible city, `2 0` during grey hints, `3 0` on city return and
+`4 0` once the lab has settled. The file is polled every six Presents.
+Increasing IDs arm one frame each, at most six frames per process.
+Match D3DPIXEL frame to D3DSCENE and a nearby screenshot. Only statistics
+are logged. Synchronous GPU reads can perturb the measured frame's timing.
+
+Automatic mode samples RT0 before a switch, color clear or possible triangle
+composite (one or two primitives). It selects up to three wide targets after
+32 or more non-tiny draws and up to three subsequent lighter boundaries.
+These are candidates, not proof of fullscreen coverage or texture dependencies.
+The final sample always uses the presenting backbuffer before Present.
+draw counts preceding draw calls, rt and psBind count preceding RT0 and
+pixel shader binds within that frame. For example, to bracket draw 901
+on a repeatable frame, request `5 901` to sample before draws 901–906
+regardless of size. Compare only if draw order and RT bindings still match.
+
+Check hr=0 and valid before interpreting edges (horizontal RGB change
+above 0.02 on a 64×36 grid), center (central half in each dimension),
+bad (nonfinite RGB), range and hash. A flat final image with structure
+in an earlier target narrows the search to composition or later operations.
+A flat first sample does not exclude an earlier loss or missed target.
+The probe cannot see the compositor after Present.
