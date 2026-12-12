@@ -187,3 +187,10 @@ Evidence ledger. "Verified" means executed and observed; everything else is mark
       - Masyaf village square (105 NPCs, 1080p, `ShadowDistance=4`, 3.07 GHz Standard cap):
         **48.8–51.1 fps** (`19.4–20.3 ms`, `Present 0.1 ms`, **+57% FPS / −11.4 ms** vs 0.4.4;
         ~14.2 ms / locked 60 fps at 4.32 GHz High Performance).
+
+## AC1 #12 — D3D9 float emulation (unreleased)
+
+Host check with the prepared DXVK 1.9.2b Config parser and D3D9 default:
+v0.5.6 and v0.5.7 wrote Strict (Auto, disabled). True enables emulation.
+The v0.5.5 logs show a custom Turnip run at 2608×1200. The effect of
+this change on the POCO F8 Ultra Animus scene is unverified.

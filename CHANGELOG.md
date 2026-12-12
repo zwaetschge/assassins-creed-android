@@ -1,10 +1,13 @@
 # Changelog
 
+## Unreleased
+- Use `True` to enable D3D9 float emulation in the generated Android configuration. The black screen in the Animus scene on Adreno 840 remains unverified (#12).
+
 ## 0.5.6-lazy — 2026-12-09
 - **Fixed Touch Coordinate Mismatch on Non-Native Resolutions (`runtime/src/user32.c`, Issue `#13`):**
   - Synchronized `GetClientRect()`, `GetWindowRect()`, `GetSystemMetrics()`, `SystemParametersInfo(SPI_GETWORKAREA)`, `GetMonitorInfo()`, and `tm_user32_client_size()` 1:1 with the active D3D9 render backbuffer size set by `tm_user32_set_render_size()` (on `CreateDevice` and `Reset`). Previously `tm_input_mouse()` scaled touches into the active backbuffer resolution (e.g. `1920×1080`) while `GetClientRect` still reported the native display size (e.g. `2608×1200`), causing touch hitboxes to shift heavily on non-native aspect/resolution modes.
 - **Strict D3D9 Float & `pow()` Emulation for Mali & Mobile GPUs (`android/native/jni_main.c`, Issues `#6`, `#12`, `#13`, `#14`):**
-  - Enabled `d3d9.floatEmulation = Strict` and `d3d9.strictPow = True` in the auto-generated `dxvk-ac.conf` to prevent IEEE NaN propagation (e.g. `0 * inf` / negative-base `pow()`) in Scimitar HDR post-processing passes that produced solid grey/blank intro screens on Mali GPUs and mobile Vulkan drivers.
+  - Versions 0.5.6 and 0.5.7 wrote `d3d9.floatEmulation = Strict` and `d3d9.strictPow = True`. DXVK 1.9.2b ignored `Strict`, leaving float emulation off by default.
 
 ## 0.5.5-lazy — 2026-12-07
 - **Custom Vulkan Driver Support (`VulkanDriverManager.java`, `Launcher.java`, `MainActivity.java`, `vk_driver.cpp`)**:
