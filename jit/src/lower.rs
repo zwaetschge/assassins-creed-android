@@ -379,8 +379,12 @@ fn compute_live_flags(decoded: &DecodedFunction) -> (HashMap<u32, u32>, u32, boo
                     break;
                 }
                 FlowControl::Return => {
-                    // Win32 / MSVC x86-32 ABI: arithmetic EFLAGS are caller-saved (dead at RET).
-                    // External tail jumps / fallthroughs still conservatively set `exits_fn = true`.
+                    // EFLAGS are live at RET. MSVC CRT asm helpers return results in flags: the
+                    // tan() x87 path calls 0x00FB02F8, which returns its inf/NaN test in ZF, and the
+                    // `je` at 0x00FA056D reads it in another function. With flags dead at RET a
+                    // stale ZF=1 sent tan(0.4) to its infinity branch, which returns the x87
+                    // indefinite (0xFFF8000000000000) and made the camera projection NaN.
+                    exits_fn = true;
                     break;
                 }
                 _ => {
@@ -2221,8 +2225,8 @@ impl<'a, 'b> Lowerer<'a, 'b> {
                         self.write_gpr32(4, nesp);
                     }
                 }
-                // Win32 / MSVC x86-32 ABI: arithmetic flags are dead at RET (only flush DF if used).
-                self.flush_state_to_cpu(false);
+                // Arithmetic flags are live at RET (see compute_live_flags): flush them.
+                self.flush_state_to_cpu(true);
                 self.b.ins().return_(&[ret_va]);
                 Ok(true)
             }
