@@ -29,6 +29,8 @@ final class Launcher {
         void play();
         void importFolder();
         void importZip();
+        void importSaves();
+        void exportSaves();
         void cancelImport();
         void onLanguageChanged(String lang);
         void clearJitCache();
@@ -203,9 +205,24 @@ final class Launcher {
         play.setAlpha(ready ? 1f : 0.35f);
         panel.addView(play);
         panel.addView(button(S.t(ready ? R.string.btn_reimport : R.string.btn_import), !ready, x -> showImport()));
+        panel.addView(button(S.t(R.string.btn_saves), false, x -> showSaves()));
         panel.addView(button(S.t(R.string.btn_settings), false, x -> showSettings()));
         panel.addView(button(S.t(R.string.btn_quit), false, x -> act.quit()));
         panel.getChildAt(ready ? 0 : 1).requestFocus();
+    }
+
+    void showSaves() {
+        leave();
+        page = "saves";
+        panel.removeAllViews();
+        TextView info = text(S.t(R.string.saves_info), 13, DIM, false);
+        info.setPadding(dp(4), 0, dp(4), dp(10));
+        panel.addView(info);
+        View imp = button(S.t(R.string.btn_import_saves), true, x -> act.importSaves());
+        panel.addView(imp);
+        panel.addView(button(S.t(R.string.btn_export_saves), false, x -> act.exportSaves()));
+        panel.addView(button(S.t(R.string.btn_back), false, x -> showMain()));
+        imp.requestFocus();
     }
 
     void showImport() {
@@ -223,17 +240,18 @@ final class Launcher {
     }
 
     // settings: key, labelRes, values (stored), labelsRes (0 = native language names)
-    static final String[] SETTING_KEYS = { "lang", "driver", "fps", "touch", "log" };
-    static final int[] SETTING_LABELS = { R.string.set_lang, R.string.set_driver, R.string.set_fps, R.string.set_touch, R.string.set_log };
+    static final String[] SETTING_KEYS = { "lang", "driver", "fps", "touch", "log", "fps_hud" };
+    static final int[] SETTING_LABELS = { R.string.set_lang, R.string.set_driver, R.string.set_fps, R.string.set_touch, R.string.set_log, R.string.set_fps_hud };
     static final String[] SETTING_VALS = {
-            "English|German|French|Italian|Spanish",
+            "English|German|French|Italian|Spanish|Russian",
             "auto|turnip|system",
             "30|60",
             "auto|on|off",
             "0|1",
+            "1|0",
     };
-    static final int[] SETTING_VAL_LABELS = { 0, R.string.set_driver_vals, R.string.set_fps_vals, R.string.set_touch_vals, R.string.set_log_vals };
-    static final String[] LANG_NAMES = { "English", "Deutsch", "Français", "Italiano", "Español" };
+    static final int[] SETTING_VAL_LABELS = { 0, R.string.set_driver_vals, R.string.set_fps_vals, R.string.set_touch_vals, R.string.set_log_vals, R.string.set_fps_hud_vals };
+    static final String[] LANG_NAMES = { "English", "Deutsch", "Français", "Italiano", "Español", "Русский" };
 
     static String get(SharedPreferences p, String key) {
         if (key.equals("lang") && !p.contains("lang")) return S.defaultLang();
@@ -247,6 +265,7 @@ final class Launcher {
         switch (page) {
             case "settings": showSettings(); break;
             case "import": showImport(); break;
+            case "saves": showSaves(); break;
             default: showMain();
         }
     }

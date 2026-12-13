@@ -36,6 +36,8 @@
     <string name="set_touch_vals">"automatique (sans manette)|toujours|désactivées"</string>
     <string name="set_log">"Journal au démarrage"</string>
     <string name="set_log_vals">"désactivé|afficher"</string>
+    <string name="set_fps_hud">HUD FPS</string>
+    <string name="set_fps_hud_vals">désactivé|activé</string>
     <string name="settings_note">"La langue s\'applique à l\'écran d\'accueil ainsi qu\'aux textes et sous-titres du jeu. Les voix proviennent de votre installation (GOG DE : allemand). Graphismes, son et commandes se règlent dans le jeu (Menu principal → Options)."</string>
     <string name="need_game">"Vous avez besoin de votre propre version PC d\'Assassin\'s Creed (GOG, Director\'s Cut 1.02). L\'application ne contient aucune donnée du jeu : importez le dossier une fois, puis lancez le jeu directement ici."</string>
     <string name="checking">"Vérification …"</string>
@@ -62,4 +64,43 @@
     <string name="log_copied">"100 dernières lignes copiées dans le presse-papiers."</string>
     <string name="log_exported">"Journal exporté pour GitHub (%1$d Ko)."</string>
     <string name="log_export_failed">"Échec de l\'exportation du journal : %1$s"</string>
+    <string name="hud_menu">MENU</string>
+    <string name="control_editor">MODIFIER LES COMMANDES TACTILES</string>
+    <string name="control_editor_hint">Faites glisser les boutons pour les repositionner. Appuyez sur Terminé pour enregistrer.</string>
+    <string name="control_editor_done">TERMINÉ</string>
+    <string name="exit_game">QUITTER LE JEU</string>
+    <string name="exit_game_confirm">Quitter Assassin\'s Creed ?</string>
+
+    <!-- Full touch-control editor (ported from Far Cry 2 graphic_settings). -->
+    <string name="touch_editor_title">Éditeur des commandes tactiles</string>
+    <string name="touch_editor_save">Enregistrer la disposition</string>
+    <string name="touch_editor_done">Terminer</string>
+    <string name="touch_editor_saved">Disposition des commandes enregistrée.</string>
+    <string name="touch_editor_add">Ajouter un bouton</string>
+    <string name="touch_editor_limit">Maximum de 32 commandes atteint.</string>
+    <string name="touch_editor_select_delete">Sélectionnez d’abord une commande à l’écran.</string>
+    <string name="touch_editor_select_size">Sélectionnez d’abord une commande à l’écran.</string>
+    <string name="touch_editor_behavior">Comportement du bouton</string>
+    <string name="touch_editor_hold">Maintenir pendant l’appui</string>
+    <string name="touch_editor_toggle">Basculer à chaque toucher</string>
+    <string name="touch_editor_size">Taille de l’élément</string>
+    <string name="touch_editor_opacity">Opacité</string>
+    <string name="touch_editor_settings">Paramètres de l’élément</string>
+    <string name="touch_editor_hint">Faites glisser les boutons pour les déplacer. Sélectionnez un bouton puis touchez ⚙️ pour modifier son action, sa taille, son opacité ou le mode maintenir/basculer. ＋ ajoute, 🗑️ supprime.</string>
+    <string name="btn_saves">IMPORTER / EXPORTER LES SAUVEGARDES</string>
+    <string name="saves_info">Chaque sauvegarde comprend deux fichiers portant le même nom : .sav et .hdr. Pour importer, choisissez un dossier contenant les deux fichiers ; pour exporter, choisissez un emplacement de sauvegarde.</string>
+    <string name="btn_import_saves">IMPORTER DEPUIS UN DOSSIER</string>
+    <string name="btn_export_saves">EXPORTER VERS UN DOSSIER</string>
+    <string name="save_choose_pair">Choisir une sauvegarde</string>
+    <string name="save_pair_incomplete">Certaines sauvegardes sont incomplètes. Chaque sauvegarde doit contenir les fichiers .sav et .hdr portant le même nom. Fichiers manquants :</string>
+    <string name="save_warning_title">Paire de sauvegarde incomplète</string>
+    <string name="save_pair_not_found">Aucune paire complète .sav + .hdr n’a été trouvée.</string>
+    <string name="save_imported">Sauvegarde importée : %1$s</string>
+    <string name="save_exported">Sauvegarde exportée : %1$s</string>
+    <string name="save_import_failed">Échec de l’importation : %1$s</string>
+    <string name="save_export_failed">Échec de l’exportation : %1$s</string>
+    <string name="save_picker_failed">Sélecteur de dossier indisponible : %1$s</string>
+    <string name="save_overwrite_title">Remplacer les fichiers de sauvegarde existants ?</string>
+    <string name="save_overwrite_message">Des fichiers portant ce nom existent déjà dans le dossier choisi. Remplacer les deux fichiers ?</string>
+    <string name="save_overwrite">REMPLACER</string>
 </resources>

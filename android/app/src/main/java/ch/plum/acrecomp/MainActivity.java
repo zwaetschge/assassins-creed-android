@@ -67,14 +67,17 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     static native long[] nativeJitStats();
     static native int nativeClearJitCache(String dir);
 
-    private TextView status, log;
+    private TextView status, log, fpsHud, gameMenuButton;
+    private int hudLastPresent;
+    private long hudLastTime;
     private SurfaceView gameView;
     Surface surfaceHolderSurface() { return gameView != null ? gameView.getHolder().getSurface() : null; }
     private View overlay;
     private Launcher launcher;
     private SharedPreferences prefs;
     private volatile GameImporter importer;
-    static final int REQ_TREE = 11, REQ_ZIP = 12, REQ_DRIVER = 13, REQ_EXPORT_LOG = 14;
+    private SaveGameManager.Pair pendingSaveExport;
+    static final int REQ_TREE = 11, REQ_ZIP = 12, REQ_DRIVER = 13, REQ_EXPORT_LOG = 14, REQ_SAVE_IMPORT = 15, REQ_SAVE_EXPORT = 16;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private static boolean started;      // the game runs once per process, whatever happens to the activity
     private boolean surfaceReady, startPending, overlayPinned, resumed;
@@ -97,7 +100,8 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private final int[][] pad = new int[PADS][8];      // buttons, hat, lt, rt, lx, ly, rx, ry
     private TouchPad touchPad;
     private TextSink textSink;
-    private TextView kbdButton;
+    private TextView kbdButton, padToggleButton, editorHelpButton, editorSettingsButton, editorDeleteButton, editorAddButton, editorDoneButton;
+    private boolean touchOverlayOverride, touchOverlayUserState, editorPadWasVisible;
     private static MainActivity current;
 
     @Override protected void onCreate(Bundle b) {
@@ -156,12 +160,21 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         });
         frame.addView(sv, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         // On-screen gamepad (setting "Touch-Steuerung"; automatic = when no controller is there)
-        touchPad = new TouchPad(this, (buttons, lt, rt, lx, ly, rx, ry) -> {
-            int slot = promoteToSlot0(TOUCH_DEVICE);
-            if (slot < 0) return;
-            int[] st = pad[slot];
-            st[0] = buttons; st[1] = 0; st[2] = lt; st[3] = rt; st[4] = lx; st[5] = ly; st[6] = rx; st[7] = ry;
-            sendPad(slot);
+        touchPad = new TouchPad(this, new TouchPad.Listener() {
+            @Override public void onPad(int buttons, int lt, int rt, int lx, int ly, int rx, int ry) {
+                int slot = promoteToSlot0(TOUCH_DEVICE);
+                if (slot < 0) return;
+                int[] st = pad[slot];
+                st[0] = buttons; st[1] = 0; st[2] = lt; st[3] = rt; st[4] = lx; st[5] = ly; st[6] = rx; st[7] = ry;
+                sendPad(slot);
+            }
+            @Override public void onKey(int vk, boolean down) { nativeKey(vk, down); }
+            @Override public void onCameraMouse(float dx, float dy) {
+                if (!started || touchPad.getWidth() <= 0 || touchPad.getHeight() <= 0) return;
+                touchX = Math.max(0f, Math.min(1f, touchX + dx / touchPad.getWidth()));
+                touchY = Math.max(0f, Math.min(1f, touchY + dy / touchPad.getHeight()));
+                nativeMouse(touchX, touchY, 0, 0);
+            }
         });
         touchPad.setTapListener((nx, ny) -> {
             if (!started) return;
@@ -173,17 +186,52 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         });
         touchPad.setVisibility(View.GONE);
         frame.addView(touchPad, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-        // Soft keyboard for the game's text fields (profile name): a small button top-right.
+        // Lightweight in-game performance HUD and menu. FPS is measured from actual native presents.
+        fpsHud = new TextView(this);
+        fpsHud.setTextColor(Color.WHITE);
+        fpsHud.setTextSize(12);
+        fpsHud.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        fpsHud.setBackgroundColor(Color.argb(115, 0, 0, 0));
+        fpsHud.setPadding(10, 6, 10, 6);
+        fpsHud.setVisibility(View.GONE);
+        FrameLayout.LayoutParams fpsLp = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START);
+        fpsLp.setMargins(12, 12, 0, 0);
+        frame.addView(fpsHud, fpsLp);
+        // Persistent quick toolbar: gamepad visibility, in-game menu/editor, soft keyboard.
         textSink = new TextSink(this, (vk, down) -> nativeKey(vk, down));
         frame.addView(textSink, new FrameLayout.LayoutParams(1, 1));
+        LinearLayout topTools = new LinearLayout(this);
+        topTools.setOrientation(LinearLayout.HORIZONTAL);
+        padToggleButton = new TextView(this);
+        padToggleButton.setText("🎮"); padToggleButton.setTextSize(22);
+        padToggleButton.setTextColor(Color.WHITE); padToggleButton.setPadding(14, 12, 14, 12);
+        padToggleButton.setVisibility(View.GONE);
+        padToggleButton.setOnClickListener(v -> {
+            touchOverlayOverride = true;
+            touchOverlayUserState = touchPad.getVisibility() != View.VISIBLE;
+            updateTouchPad();
+        });
+        topTools.addView(padToggleButton);
+        gameMenuButton = new TextView(this);
+        gameMenuButton.setText("⚙️"); gameMenuButton.setTextSize(22);
+        gameMenuButton.setTextColor(Color.WHITE); gameMenuButton.setPadding(14, 12, 14, 12);
+        gameMenuButton.setVisibility(View.GONE);
+        gameMenuButton.setOnClickListener(v -> showInGameMenu());
+        topTools.addView(gameMenuButton);
+        editorHelpButton = editorTool("?", topTools, v -> showTouchEditorHelp());
+        editorHelpButton.setContentDescription(getString(R.string.touch_editor_title));
+        editorSettingsButton = editorTool("⚙️", topTools, v -> showSelectedElementSettings());
+        editorDeleteButton = editorTool("🗑️", topTools, v -> {
+            if (!touchPad.removeSelected()) android.widget.Toast.makeText(this, R.string.touch_editor_select_delete, android.widget.Toast.LENGTH_SHORT).show();
+        });
+        editorAddButton = editorTool("＋", topTools, v -> showAddElementMenu());
+        editorDoneButton = editorTool("✓", topTools, v -> finishTouchEditor());
         kbdButton = new TextView(this);
-        kbdButton.setText("\u2328");
-        kbdButton.setTextSize(22);
-        kbdButton.setTextColor(Color.argb(170, 255, 255, 255));
-        kbdButton.setPadding(28, 12, 28, 12);
-        kbdButton.setOnClickListener(v -> textSink.toggle());
-        kbdButton.setVisibility(View.GONE);
-        frame.addView(kbdButton, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.END));
+        kbdButton.setText("⌨️"); kbdButton.setTextSize(22);
+        kbdButton.setTextColor(Color.WHITE); kbdButton.setPadding(14, 12, 18, 12);
+        kbdButton.setVisibility(View.GONE); kbdButton.setOnClickListener(v -> textSink.toggle());
+        topTools.addView(kbdButton);
+        frame.addView(topTools, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.END));
         current = this;
         ((android.hardware.input.InputManager) getSystemService(INPUT_SERVICE)).registerInputDeviceListener(
                 new android.hardware.input.InputManager.InputDeviceListener() {
@@ -231,10 +279,13 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             @Override public void play() { startGame(); }
             @Override public void importFolder() { pickFolder(); }
             @Override public void importZip() { pickZip(); }
+            @Override public void importSaves() { pickSaveImportFolder(); }
+            @Override public void exportSaves() { prepareSaveExport(); }
             @Override public void cancelImport() { GameImporter im = importer; if (im != null) im.cancel(); }
             @Override public void onLanguageChanged(String lang) {
                 S.apply(MainActivity.this, lang);
                 touchPad.refreshLabels();
+                if (gameMenuButton != null && !touchPad.isEditMode()) gameMenuButton.setText(S.t(R.string.hud_menu));
                 launcher.refreshTexts();
                 refreshLauncher();
             }
@@ -466,6 +517,106 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         try { startActivityForResult(i, REQ_TREE); } catch (Exception e) { launcher.importFinished(false, S.f(R.string.no_picker, e.getMessage())); }
     }
+    void pickSaveImportFolder() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        try { startActivityForResult(i, REQ_SAVE_IMPORT); }
+        catch (Exception e) { launcher.setStatusNotice(S.f(R.string.save_picker_failed, e.getMessage())); }
+    }
+
+    void prepareSaveExport() {
+        new Thread(() -> {
+            try {
+                File dir = SaveGameManager.directory(userDir());
+                SaveGameManager.Scan scan = SaveGameManager.scanLocal(dir);
+                ui.post(() -> {
+                    if (!scan.incomplete.isEmpty()) showIncompleteSaveWarning(scan.incomplete,
+                            () -> chooseSavePair(scan.pairs, pair -> {
+                                pendingSaveExport = pair;
+                                pickSaveExportFolder();
+                            }, false));
+                    else chooseSavePair(scan.pairs, pair -> {
+                        pendingSaveExport = pair;
+                        pickSaveExportFolder();
+                    }, false);
+                });
+            } catch (Exception e) {
+                ui.post(() -> launcher.setStatusNotice(S.f(R.string.save_export_failed, String.valueOf(e.getMessage()))));
+            }
+        }, "save-scan-local").start();
+    }
+
+    void pickSaveExportFolder() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        try { startActivityForResult(i, REQ_SAVE_EXPORT); }
+        catch (Exception e) { launcher.setStatusNotice(S.f(R.string.save_picker_failed, e.getMessage())); }
+    }
+
+    private interface SavePairAction { void run(SaveGameManager.Pair pair); }
+
+    private void chooseSavePair(java.util.List<SaveGameManager.Pair> pairs, SavePairAction action, boolean importing) {
+        if (pairs == null || pairs.isEmpty()) {
+            launcher.setStatusNotice(S.t(R.string.save_pair_not_found));
+            launcher.showSaves();
+            return;
+        }
+        if (pairs.size() == 1) { action.run(pairs.get(0)); return; }
+        String[] names = new String[pairs.size()];
+        for (int i = 0; i < pairs.size(); i++) names[i] = pairs.get(i).base;
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(S.t(R.string.save_choose_pair))
+                .setItems(names, (dialog, which) -> action.run(pairs.get(which)))
+                .setNegativeButton(android.R.string.cancel, (dialog, which) -> launcher.showSaves())
+                .show();
+    }
+
+    private void showIncompleteSaveWarning(java.util.List<String> incomplete, Runnable next) {
+        StringBuilder message = new StringBuilder(S.t(R.string.save_pair_incomplete));
+        for (String name : incomplete) message.append("\n• ").append(name);
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(R.string.save_warning_title)
+                .setMessage(message.toString())
+                .setPositiveButton(android.R.string.ok, (dialog, which) -> next.run())
+                .setNegativeButton(android.R.string.cancel, (dialog, which) -> launcher.showSaves())
+                .show();
+    }
+
+    private void exportSelectedSave(Uri tree, SaveGameManager.Pair pair) {
+        new Thread(() -> {
+            try {
+                SaveGameManager.exportPair(getContentResolver(), tree, pair, SaveGameManager.directory(userDir()));
+                ui.post(() -> {
+                    launcher.setStatusNotice(S.f(R.string.save_exported, pair.base));
+                    launcher.showSaves();
+                });
+            } catch (Exception e) {
+                ui.post(() -> {
+                    launcher.setStatusNotice(S.f(R.string.save_export_failed, String.valueOf(e.getMessage())));
+                    launcher.showSaves();
+                });
+            }
+        }, "save-export").start();
+    }
+
+    private void importSelectedSave(Uri tree, SaveGameManager.Pair pair) {
+        new Thread(() -> {
+            try {
+                SaveGameManager.importPair(getContentResolver(), tree, pair, SaveGameManager.directory(userDir()));
+                ui.post(() -> {
+                    launcher.setStatusNotice(S.f(R.string.save_imported, pair.base));
+                    launcher.showSaves();
+                });
+            } catch (Exception e) {
+                ui.post(() -> {
+                    launcher.setStatusNotice(S.f(R.string.save_import_failed, String.valueOf(e.getMessage())));
+                    launcher.showSaves();
+                });
+            }
+        }, "save-import").start();
+    }
+
     void pickZip() {
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         i.addCategory(Intent.CATEGORY_OPENABLE);
@@ -489,6 +640,54 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     }
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == REQ_SAVE_IMPORT) {
+            if (res != RESULT_OK || data == null || data.getData() == null) { launcher.showSaves(); return; }
+            Uri tree = data.getData();
+            new Thread(() -> {
+                try {
+                    SaveGameManager.Scan scan = SaveGameManager.scan(getContentResolver(), tree);
+                    ui.post(() -> {
+                        Runnable choose = () -> chooseSavePair(scan.pairs, pair -> importSelectedSave(tree, pair), true);
+                        if (!scan.incomplete.isEmpty()) showIncompleteSaveWarning(scan.incomplete, choose);
+                        else choose.run();
+                    });
+                } catch (Exception e) {
+                    ui.post(() -> {
+                        launcher.setStatusNotice(S.f(R.string.save_import_failed, String.valueOf(e.getMessage())));
+                        launcher.showSaves();
+                    });
+                }
+            }, "save-scan-import").start();
+            return;
+        }
+        if (req == REQ_SAVE_EXPORT) {
+            if (res != RESULT_OK || data == null || data.getData() == null) { launcher.showSaves(); return; }
+            Uri tree = data.getData();
+            SaveGameManager.Pair pair = pendingSaveExport;
+            pendingSaveExport = null;
+            if (pair == null) { launcher.showSaves(); return; }
+            new Thread(() -> {
+                try {
+                    boolean conflict = SaveGameManager.hasConflictingFiles(getContentResolver(), tree, pair);
+                    ui.post(() -> {
+                        if (conflict) {
+                            new android.app.AlertDialog.Builder(this)
+                                    .setTitle(R.string.save_overwrite_title)
+                                    .setMessage(R.string.save_overwrite_message)
+                                    .setNegativeButton(android.R.string.cancel, (dialog, which) -> launcher.showSaves())
+                                    .setPositiveButton(R.string.save_overwrite, (dialog, which) -> exportSelectedSave(tree, pair))
+                                    .show();
+                        } else exportSelectedSave(tree, pair);
+                    });
+                } catch (Exception e) {
+                    ui.post(() -> {
+                        launcher.setStatusNotice(S.f(R.string.save_export_failed, String.valueOf(e.getMessage())));
+                        launcher.showSaves();
+                    });
+                }
+            }, "save-export-check").start();
+            return;
+        }
         if (req == REQ_EXPORT_LOG) {
             if (res != RESULT_OK || data == null || data.getData() == null) { launcher.showSettings(); return; }
             Uri uri = data.getData();
@@ -592,6 +791,11 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         started = true;
         launcher.root.setVisibility(View.GONE);
         kbdButton.setVisibility(View.VISIBLE);
+        fpsHud.setVisibility("1".equals(Launcher.get(prefs, "fps_hud")) ? View.VISIBLE : View.GONE);
+        gameMenuButton.setVisibility(View.VISIBLE);
+        padToggleButton.setVisibility(View.VISIBLE);
+        kbdButton.setVisibility(View.VISIBLE);
+        hudLastPresent = nativePresentCount(); hudLastTime = SystemClock.elapsedRealtime();
         overlay.setVisibility(View.VISIBLE);
         overlayPinned = overlayPinned || "1".equals(Launcher.get(prefs, "log"));
         // settings of the start screen; an "env" extra given at launch takes precedence
@@ -602,7 +806,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         // (avoids FIFO half-rate quantization), FIFO (1) on stock Qualcomm Adreno 830 / System driver.
         requestRefreshRate(surfaceHolderSurface());
         if (thermalCapFps > 0) nativeSetMaxFps(thermalCapFps);
-        if (!envs.contains(";AC_LANGUAGE=")) nativeSetEnv("AC_LANGUAGE", Launcher.get(prefs, "lang"));
+        if (!envs.contains(";AC_LANGUAGE=")) nativeSetEnv("AC_LANGUAGE", "Russian".equals(Launcher.get(prefs, "lang")) ? "English" : Launcher.get(prefs, "lang"));
         if (!envs.contains(";AC_VK_DRIVER=") && !envs.contains(";AC_VK_DRIVER_DIR=")) {
             VulkanDriverManager.CustomDriver cd = VulkanDriverManager.findSelected(this, prefs);
             if (cd != null) {
@@ -643,6 +847,13 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                     }
                 }
                 if (s != null && !s.isEmpty()) status.setText(s);
+                long now = SystemClock.elapsedRealtime();
+                int presents = nativePresentCount();
+                if (hudLastTime > 0 && now > hudLastTime) {
+                    float fps = Math.max(0, presents - hudLastPresent) * 1000f / (now - hudLastTime);
+                    fpsHud.setText(String.format(java.util.Locale.US, "FPS %.1f", fps));
+                }
+                hudLastPresent = presents; hudLastTime = now;
                 boolean stopped = s != null && (s.startsWith("Stopped") || s.startsWith("signal") || s.startsWith("Guest entry returned"));
                 boolean show = overlayPinned || stopped || nativePresentCount() == 0;
                 overlay.setVisibility(show ? View.VISIBLE : View.GONE);
@@ -650,6 +861,163 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             }
             poll();
         }, 300);
+    }
+
+    private TextView editorTool(String glyph, LinearLayout parent, View.OnClickListener click) {
+        TextView b = new TextView(this);
+        b.setText(glyph); b.setTextSize(22); b.setTextColor(Color.WHITE);
+        b.setPadding(12, 12, 12, 12); b.setVisibility(View.GONE); b.setOnClickListener(click);
+        parent.addView(b); return b;
+    }
+
+    private void setEditorToolsVisible(boolean visible) {
+        int v = visible ? View.VISIBLE : View.GONE;
+        if (editorHelpButton != null) editorHelpButton.setVisibility(v);
+        if (editorSettingsButton != null) editorSettingsButton.setVisibility(v);
+        if (editorDeleteButton != null) editorDeleteButton.setVisibility(v);
+        if (editorAddButton != null) editorAddButton.setVisibility(v);
+        if (editorDoneButton != null) editorDoneButton.setVisibility(v);
+    }
+
+    private void showTouchEditor() {
+        if (touchPad == null) return;
+        if (!touchPad.isEditMode()) {
+            editorPadWasVisible = touchPad.getVisibility() == View.VISIBLE;
+            touchPad.setVisibility(View.VISIBLE);
+            touchPad.setEditMode(true);
+            setEditorToolsVisible(true);
+            if (gameMenuButton != null) gameMenuButton.setVisibility(View.GONE);
+            if (padToggleButton != null) padToggleButton.setVisibility(View.GONE);
+            return;
+        }
+        showTouchEditorMenu();
+    }
+
+    private void finishTouchEditor() {
+        if (touchPad == null) return;
+        touchPad.saveLayout();
+        touchPad.setEditMode(false);
+        setEditorToolsVisible(false);
+        if (!editorPadWasVisible) touchPad.setVisibility(View.GONE);
+        if (gameMenuButton != null) gameMenuButton.setVisibility(started ? View.VISIBLE : View.GONE);
+        if (padToggleButton != null) padToggleButton.setVisibility(started ? View.VISIBLE : View.GONE);
+        updateTouchPad();
+    }
+
+    private void showTouchEditorHelp() {
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(R.string.touch_editor_title)
+                .setMessage(R.string.touch_editor_hint)
+                .setPositiveButton(android.R.string.ok, null)
+                .show();
+    }
+
+    private void showTouchEditorMenu() {
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(R.string.touch_editor_title)
+                .setItems(new String[] { S.t(R.string.touch_editor_save), S.t(R.string.touch_editor_done) }, (d, which) -> {
+                    if (which == 0) {
+                        touchPad.saveLayout();
+                        android.widget.Toast.makeText(this, R.string.touch_editor_saved, android.widget.Toast.LENGTH_SHORT).show();
+                        showTouchEditorMenu();
+                    } else {
+                        finishTouchEditor();
+                    }
+                }).setOnCancelListener(d -> { /* Keep editor active; controls remain freely movable. */ }).show();
+    }
+
+    private static final String[] EDITOR_ACTION_NAMES = {
+            "A", "B", "X", "Y", "LB", "RB", "LT", "RT", "L3", "R3",
+            "D-pad Up", "D-pad Down", "D-pad Left", "D-pad Right", "START", "BACK", "Left Stick", "Right Stick"
+    };
+    private static final int[] EDITOR_ACTION_BITS = {
+            TouchPad.A, TouchPad.B, TouchPad.X, TouchPad.Y, TouchPad.LB, TouchPad.RB,
+            TouchPad.LT, TouchPad.RT, TouchPad.L3, TouchPad.R3, TouchPad.DUP, TouchPad.DDOWN,
+            TouchPad.DLEFT, TouchPad.DRIGHT, TouchPad.START, TouchPad.BACK, TouchPad.STICK_L, TouchPad.STICK_R
+    };
+
+    private void showAddElementMenu() {
+        if (!touchPad.isEditMode()) showTouchEditor();
+        new android.app.AlertDialog.Builder(this).setTitle(R.string.touch_editor_add)
+                .setItems(EDITOR_ACTION_NAMES, (d, index) -> {
+                    String label = EDITOR_ACTION_NAMES[index];
+                    if (EDITOR_ACTION_BITS[index] == TouchPad.LT) label = S.t(R.string.touch_lock);
+                    if (EDITOR_ACTION_BITS[index] == TouchPad.RT) label = S.t(R.string.touch_high);
+                    if (!touchPad.addButton(label, EDITOR_ACTION_BITS[index]))
+                        android.widget.Toast.makeText(this, R.string.touch_editor_limit, android.widget.Toast.LENGTH_SHORT).show();
+                }).show();
+    }
+
+    private void showSelectedElementSettings() {
+        String current = touchPad.selectedLabel();
+        if (current == null) {
+            android.widget.Toast.makeText(this, R.string.touch_editor_select_size, android.widget.Toast.LENGTH_SHORT).show();
+            return;
+        }
+        android.widget.LinearLayout panel = new android.widget.LinearLayout(this);
+        panel.setOrientation(android.widget.LinearLayout.VERTICAL);
+        int pad = Math.round(18 * getResources().getDisplayMetrics().density);
+        panel.setPadding(pad, pad, pad, 0);
+        android.widget.Spinner action = new android.widget.Spinner(this);
+        android.widget.ArrayAdapter<String> adapter = new android.widget.ArrayAdapter<>(this, android.R.layout.simple_spinner_item, EDITOR_ACTION_NAMES);
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        action.setAdapter(adapter);
+        int selected = 0;
+        for (int i = 0; i < EDITOR_ACTION_BITS.length; i++) if (EDITOR_ACTION_BITS[i] == touchPad.selectedBit()) { selected = i; break; }
+        action.setSelection(selected);
+        panel.addView(action);
+        android.widget.TextView behaviorLabel = new android.widget.TextView(this);
+        behaviorLabel.setText(R.string.touch_editor_behavior); panel.addView(behaviorLabel);
+        android.widget.Spinner behavior = new android.widget.Spinner(this);
+        behavior.setAdapter(new android.widget.ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item,
+                new String[] { S.t(R.string.touch_editor_hold), S.t(R.string.touch_editor_toggle) }));
+        behavior.setSelection(touchPad.selectedToggleMode() ? 1 : 0);
+        behavior.setEnabled(touchPad.selectedBit() != TouchPad.STICK_L && touchPad.selectedBit() != TouchPad.STICK_R);
+        panel.addView(behavior);
+        android.widget.TextView sizeLabel = new android.widget.TextView(this);
+        sizeLabel.setText(R.string.touch_editor_size);
+        panel.addView(sizeLabel);
+        android.widget.SeekBar size = new android.widget.SeekBar(this);
+        size.setMax(100);
+        size.setProgress(Math.max(0, Math.min(100, Math.round((touchPad.selectedSize() - 0.025f) / 0.135f * 100f))));
+        panel.addView(size);
+        android.widget.TextView opacityLabel = new android.widget.TextView(this);
+        opacityLabel.setText(R.string.touch_editor_opacity);
+        panel.addView(opacityLabel);
+        android.widget.SeekBar opacity = new android.widget.SeekBar(this);
+        opacity.setMax(100); opacity.setProgress(Math.round(touchPad.selectedOpacity() * 100f));
+        panel.addView(opacity);
+        android.app.AlertDialog dlg = new android.app.AlertDialog.Builder(this)
+                .setTitle(R.string.touch_editor_settings).setView(panel)
+                .setPositiveButton(R.string.btn_back, (d, w) -> {
+                    int i = action.getSelectedItemPosition();
+                    touchPad.setSelectedAction(EDITOR_ACTION_NAMES[i], EDITOR_ACTION_BITS[i]);
+                    touchPad.setSelectedToggleMode(behavior.isEnabled() && behavior.getSelectedItemPosition() == 1);
+                    touchPad.setSelectedSize(0.025f + size.getProgress() / 100f * 0.135f);
+                    touchPad.setSelectedOpacity(Math.max(8, opacity.getProgress()) / 100f);
+                    touchPad.saveLayout();
+                }).setNegativeButton(R.string.btn_cancel, null).create();
+        dlg.show();
+    }
+
+    private void showInGameMenu() {
+        final String[] actions = { S.t(R.string.control_editor), S.t(R.string.exit_game) };
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(S.t(R.string.hud_menu))
+                .setItems(actions, (dialog, which) -> {
+                    if (which == 0) {
+                        showTouchEditor();
+                    } else if (which == 1) {
+                        new android.app.AlertDialog.Builder(this)
+                                .setMessage(S.t(R.string.exit_game_confirm))
+                                .setNegativeButton(S.t(R.string.btn_cancel), null)
+                                .setPositiveButton(S.t(R.string.exit_game), (d, w) -> {
+                                    nativePause(true);
+                                    finishAndRemoveTask();
+                                    android.os.Process.killProcess(android.os.Process.myPid());
+                                }).show();
+                    }
+                }).show();
     }
 
     private String readSmallText(File f) {
@@ -919,16 +1287,18 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     /** Shows the touch pad per the setting ("auto": only without a controller). */
     void updateTouchPad() {
         String mode = Launcher.get(prefs, "touch");
-        boolean show = started && (mode.equals("on") || (mode.equals("auto") && !anyGamepad()));
+        boolean show = started && (touchOverlayOverride ? touchOverlayUserState
+                : (mode.equals("on") || (mode.equals("auto") && !anyGamepad())));
         if (show && touchPad.getVisibility() != View.VISIBLE) {
             touchPad.setVisibility(View.VISIBLE);
-            int slot = mode.equals("on") ? promoteToSlot0(TOUCH_DEVICE) : slotFor(TOUCH_DEVICE, true);
+            int slot = promoteToSlot0(TOUCH_DEVICE);
             if (slot >= 0) sendPad(slot);
-        } else if (!show && touchPad.getVisibility() == View.VISIBLE) {
+        } else if (!show && touchPad.getVisibility() == View.VISIBLE && !touchPad.isEditMode()) {
             touchPad.reset();
             touchPad.setVisibility(View.GONE);
             releaseSlot(TOUCH_DEVICE);
         }
+        if (padToggleButton != null) padToggleButton.setAlpha(show ? 1f : 0.45f);
     }
 
     /** Vibration from the game (XInputSetState, called on a game thread via JNI). */

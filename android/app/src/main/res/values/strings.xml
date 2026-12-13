@@ -47,6 +47,8 @@
     <string name="set_touch_vals">"automatic (without controller)|always|off"</string>
     <string name="set_log">"Log at startup"</string>
     <string name="set_log_vals">"off|show"</string>
+    <string name="set_fps_hud">FPS HUD</string>
+    <string name="set_fps_hud_vals">off|on</string>
     <string name="settings_note">"Language sets both the start screen and in-game texts and subtitles. Speech uses the audio included in your installation (GOG DE: German). Graphics, sound and controls are configured inside the game (Main Menu → Options)."</string>
     <string name="need_game">"To play you need your own PC version of Assassin\'s Creed (GOG, Director\'s Cut 1.02). The app contains no game data: import the game folder once, then the game starts right from here."</string>
     <string name="checking">"Checking …"</string>
@@ -64,4 +66,43 @@
     <string name="imp_done">"Game data imported: %1$d files, %2$.1f GB."</string>
     <string name="touch_high">"HIGH"</string>
     <string name="touch_lock">"LOCK"</string>
+    <string name="hud_menu">MENU</string>
+    <string name="control_editor">EDIT TOUCH CONTROLS</string>
+    <string name="control_editor_hint">Drag the on-screen buttons to reposition them. Tap Done to save.</string>
+    <string name="control_editor_done">DONE</string>
+    <string name="exit_game">EXIT GAME</string>
+    <string name="exit_game_confirm">Exit Assassin\'s Creed?</string>
+
+    <!-- Full touch-control editor (ported from Far Cry 2 graphic_settings). -->
+    <string name="touch_editor_title">Touch controls editor</string>
+    <string name="touch_editor_save">Save layout</string>
+    <string name="touch_editor_done">Finish editing</string>
+    <string name="touch_editor_saved">Control layout saved.</string>
+    <string name="touch_editor_add">Add button</string>
+    <string name="touch_editor_limit">Maximum of 32 controls reached.</string>
+    <string name="touch_editor_select_delete">Tap a control on the screen first.</string>
+    <string name="touch_editor_select_size">Select a control on the screen first.</string>
+    <string name="touch_editor_behavior">Button behavior</string>
+    <string name="touch_editor_hold">Hold while pressed</string>
+    <string name="touch_editor_toggle">Toggle on tap</string>
+    <string name="touch_editor_size">Element size</string>
+    <string name="touch_editor_opacity">Opacity</string>
+    <string name="touch_editor_settings">Control settings</string>
+    <string name="touch_editor_hint">Drag buttons to move them. Select a button, then use ⚙️ to change its action, size, opacity or hold/toggle behavior. Use ＋ to add and 🗑️ to remove.</string>
+    <string name="btn_saves">IMPORT / EXPORT SAVES</string>
+    <string name="saves_info">Save slots consist of two files with the same name: .sav and .hdr. Select a folder containing both files for import, or choose a local save slot to export.</string>
+    <string name="btn_import_saves">IMPORT SAVES FROM FOLDER</string>
+    <string name="btn_export_saves">EXPORT SAVES TO FOLDER</string>
+    <string name="save_choose_pair">Choose save slot</string>
+    <string name="save_pair_incomplete">Some save slots are incomplete. Each slot must contain both .sav and .hdr files with the same base name. Missing files:</string>
+    <string name="save_warning_title">Incomplete save pair</string>
+    <string name="save_pair_not_found">No complete .sav + .hdr save pair was found.</string>
+    <string name="save_imported">Save slot imported: %1$s</string>
+    <string name="save_exported">Save slot exported: %1$s</string>
+    <string name="save_import_failed">Save import failed: %1$s</string>
+    <string name="save_export_failed">Save export failed: %1$s</string>
+    <string name="save_picker_failed">Folder picker unavailable: %1$s</string>
+    <string name="save_overwrite_title">Overwrite existing save files?</string>
+    <string name="save_overwrite_message">Files with this name already exist in the selected folder. Replace both files?</string>
+    <string name="save_overwrite">OVERWRITE</string>
 </resources>

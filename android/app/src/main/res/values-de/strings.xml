@@ -45,6 +45,8 @@
     <string name="set_touch_vals">"automatisch (ohne Controller)|immer|aus"</string>
     <string name="set_log">"Protokoll beim Start"</string>
     <string name="set_log_vals">"aus|anzeigen"</string>
+    <string name="set_fps_hud">FPS-HUD</string>
+    <string name="set_fps_hud_vals">aus|ein</string>
     <string name="settings_note">"Die Sprache gilt für den Startbildschirm sowie Texte und Untertitel im Spiel. Sprachausgabe: die in deiner Installation enthaltene (GOG DE: Deutsch). Grafik, Ton und Steuerung stellst du im Spiel ein (Hauptmenü → Optionen)."</string>
     <string name="need_game">"Für dieses Spiel brauchst du deine eigene PC-Version von Assassin\'s Creed (GOG, Director\'s Cut 1.02). Die App enthält keine Spieldaten: importiere den Spielordner einmal, danach startet das Spiel direkt von hier."</string>
     <string name="checking">"Wird geprüft …"</string>
@@ -62,4 +64,43 @@
     <string name="imp_done">"Spieldaten importiert: %1$d Dateien, %2$.1f GB."</string>
     <string name="touch_high">"HOCH"</string>
     <string name="touch_lock">"ZIEL"</string>
+    <string name="hud_menu">MENÜ</string>
+    <string name="control_editor">TOUCH-STEUERUNG BEARBEITEN</string>
+    <string name="control_editor_hint">Ziehe die Bildschirmtasten an die gewünschte Position. Tippe auf Fertig zum Speichern.</string>
+    <string name="control_editor_done">FERTIG</string>
+    <string name="exit_game">SPIEL BEENDEN</string>
+    <string name="exit_game_confirm">Assassin\'s Creed beenden?</string>
+
+    <!-- Full touch-control editor (ported from Far Cry 2 graphic_settings). -->
+    <string name="touch_editor_title">Touch-Steuerung bearbeiten</string>
+    <string name="touch_editor_save">Layout speichern</string>
+    <string name="touch_editor_done">Bearbeitung beenden</string>
+    <string name="touch_editor_saved">Steuerungslayout gespeichert.</string>
+    <string name="touch_editor_add">Taste hinzufügen</string>
+    <string name="touch_editor_limit">Maximal 32 Steuerelemente.</string>
+    <string name="touch_editor_select_delete">Wähle zuerst ein Steuerelement auf dem Bildschirm.</string>
+    <string name="touch_editor_select_size">Wähle zuerst ein Steuerelement auf dem Bildschirm.</string>
+    <string name="touch_editor_behavior">Tastenverhalten</string>
+    <string name="touch_editor_hold">Beim Drücken halten</string>
+    <string name="touch_editor_toggle">Bei jedem Tippen umschalten</string>
+    <string name="touch_editor_size">Elementgröße</string>
+    <string name="touch_editor_opacity">Deckkraft</string>
+    <string name="touch_editor_settings">Elementeinstellungen</string>
+    <string name="touch_editor_hint">Ziehe die Tasten zum Verschieben. Wähle eine Taste und tippe auf ⚙️, um Aktion, Größe, Deckkraft oder Halten/Umschalten zu ändern. ＋ fügt hinzu, 🗑️ entfernt.</string>
+    <string name="btn_saves">SPIELSTÄNDE IMPORTIEREN / EXPORTIEREN</string>
+    <string name="saves_info">Jeder Spielstand besteht aus zwei Dateien mit demselben Namen: .sav und .hdr. Wähle zum Importieren einen Ordner mit beiden Dateien oder zum Exportieren einen lokalen Spielstand.</string>
+    <string name="btn_import_saves">SPIELSTÄNDE AUS ORDNER IMPORTIEREN</string>
+    <string name="btn_export_saves">SPIELSTÄNDE IN ORDNER EXPORTIEREN</string>
+    <string name="save_choose_pair">Spielstand auswählen</string>
+    <string name="save_pair_incomplete">Einige Spielstände sind unvollständig. Jeder Spielstand benötigt .sav und .hdr mit demselben Basisnamen. Fehlende Dateien:</string>
+    <string name="save_warning_title">Unvollständiges Speicherdateipaar</string>
+    <string name="save_pair_not_found">Kein vollständiges .sav- und .hdr-Paar gefunden.</string>
+    <string name="save_imported">Spielstand importiert: %1$s</string>
+    <string name="save_exported">Spielstand exportiert: %1$s</string>
+    <string name="save_import_failed">Import des Spielstands fehlgeschlagen: %1$s</string>
+    <string name="save_export_failed">Export des Spielstands fehlgeschlagen: %1$s</string>
+    <string name="save_picker_failed">Ordnerauswahl nicht verfügbar: %1$s</string>
+    <string name="save_overwrite_title">Vorhandene Speicherdateien überschreiben?</string>
+    <string name="save_overwrite_message">Dateien mit diesem Namen sind bereits im ausgewählten Ordner vorhanden. Beide Dateien ersetzen?</string>
+    <string name="save_overwrite">ÜBERSCHREIBEN</string>
 </resources>
